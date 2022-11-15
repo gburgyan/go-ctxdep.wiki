@@ -1,3 +1,5 @@
+![Build status](https://github.com/gburgyan/go-ctxdep/actions/workflows/go.yml/badge.svg) [![PkgGoDev](https://pkg.go.dev/badge/github.com/gburgyan/go-ctxdep)](https://pkg.go.dev/github.com/gburgyan/go-ctxdep)
+
 # About
 
 Go already has a nice way to keep track of things in your context: `context.Context`. This adds some helpers to that to simplify getting things out of that context that is already being passed around.
@@ -13,6 +15,133 @@ Go already has a nice way to keep track of things in your context: `context.Cont
 * Make it as easy to test client code as possible
 * Reduce boilerplate and unnecessary code
 * Safe to use
-  * Completely thread-safety with no chances of deadlocks
+  * Completely thread-safety with no chances of deadlocks even in extreme cases
   * No possibility of infinite loops when resolving more complex dependencies
 * Provide comprehensive debugging in case something _does_ get confusing
+
+# Installation
+
+```bash
+go get github.com/gburgyan/go-ctxdep
+```
+
+# Features
+
+The basic feature of the go-ctxdep module is to provide a simple way to access needed dependencies away from where those dependencies were created. It provides ways of putting dependencies, which are simply instances of objects that can be pulled out later, into the context that is already there, then accessing them simply afterward. For objects that may be more costly to produce, dependencies can be represented by generators that are called when they are first referenced. In cases where it is known that an expensive dependency is needed, you can mark the generator to run immediately which will fire off the generator in a background goroutine to be able to give it as much of a head start as possible.
+
+It builds on top of the existing `context.Context` features of Go offering some user-friendly features. What it doesn't do is try to offer a full dependency injection framework. It simply allows a flexible set of objects to be stored in the context.
+
+By relying on the existing context framework of Go, it allows conveniently side-steps the need to have many of the features that dependency injection frameworks need. Instead, it uses the same features that Go programmers are already familiar with.
+
+# Usage
+
+## Basic usage
+
+The simplest case is to put an object into the dependency context, then later on pull it out:
+
+```Go
+type MyData struct {
+    value string
+}
+
+func Processor(ctx context.Context) {
+    ctx = ctxdep.NewDependencyContext(ctx, &MyData{data:"for later"})
+    client(ctx)
+}
+
+func client(ctx context.Context) {
+    data := ctxdep.Get[*MyData](ctx)
+    fmt.Printf("Here's the data: %s", data.value)
+}
+```
+
+This works very similarly to how the base `context.WithValue()` system works: you add something to the context, pass it around to functions you call, and you pull things out of it.
+
+A key point is that the client code above *never* changes in how it works. Fundamental to the design is that you always ask for an object out of the context, and you receive it. There are a couple of ways of doing this operation, but it is always the same in concept.
+
+## Interfaces
+
+The same process works with interfaces as well:
+
+```Go
+type Service interface {
+   Call(i int) int
+}
+
+type ServiceCaller struct {
+}
+
+func (s *ServiceCaller) Call(i int) int {
+    // Do stuff here...
+}
+
+func Processor(ctx context.Context) {
+    ctx = ctxdep.NewDependencyContext(ctx, &ServiceCaller{})
+    client(ctx)
+}
+
+func client(ctx context.Context) {
+    service := ctxdep.Get[Service](ctx)
+    service.Call(42)
+}
+```
+
+The dependency context is smart enough to realize that the `ServiceCaller` type implements the `Service` interface. When asked to retrieve the `Service` object, it returns the instance that was added with `NewDependencyContext` cast to the `Service` type.
+
+## Generators
+
+When writing many services, it's common to have objects that represent things dealing with the specific request being processed. It may be the user's information, a product that is being viewed, or anything other similar types of object.
+
+One of the typical ways of dealing with this is to either pass the request object around and look up the info as needed, or to look it up preemptively and put it in the `context` of the request.
+
+This module solves this common use case by introducing the concept of a generator function. A generator function is simply a function that returns an object. We can add the generator function to the dependency context and the return types from that function are added to the dependency context. The generator is called to fill in the value if one of those types is requested. Once the value is known, it is stored in the dependency context eliminating future calls to the generator.
+
+For example:
+
+```Go
+type UserDataService interface {
+    Lookup(request Request) *UserData
+}
+
+type UserData struct {
+    Id      int
+    Name    string
+    IsAdmin bool
+}
+
+type UserDataServiceCaller {
+    // Implements UserDataService
+}
+
+func UserDataGenerator(request Request) func(context.Context) UserData {
+    return func(ctx context.Context, userService *UserDataService) (*UserData, error) {
+        return userService.Lookup(request)
+    }
+}
+
+func HandleRequest(ctx context.Context, request Request) Response {
+    ctx = ctxdep.NewDependencyContext(ctx, &UserDataServiceCaller{}, UserDataGenerator(request))
+    isPermitted(ctx)
+    ...
+}
+
+func isPermitted(ctx context.Context) bool {
+    user := ctxdep.Get[*UserData](ctx)
+    if user.IsAdmin {
+        return true	
+    }
+    // other stuff...
+    return false
+}
+```
+
+When the `isPermitted` function asks for the `UserData` from the context, the function returned by `UserDataGenerator` is what's used to fulfill the request.
+
+This also introduces a new concept: chained dependencies. The function returned by `UserDataGenerator` also requires an implementation of `UserDataService`. The dependency context sees this and resolves that dependency when calling the function.
+
+The flexibility of this system is further examined in the section on testing.
+
+## Immediate generators
+
+
+
