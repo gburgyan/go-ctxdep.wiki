@@ -310,5 +310,18 @@ If you *do* want to handle errors, you can call the `GetWithError()` function th
 
 Note, however, that this will still `panic` if the dependency context is not found. This is intentional as it grossly violates the preconditions for the call. A `panic` from a generator will still leak out as well.
 
-## Getting multiple values out
+## Getting multiple values from the context
 
+If you need multiple values from the dependency context, there is a `GetBatch()` and `GetBatchWithError()` where you can pass multiple pointers in to, and they will be filled in from the context:
+
+```Go
+func f(ctx context.Context) {
+    var widget *Widget
+    var doodad *Doodad
+    ctxdep.GetBatch(&widget, &doodad)
+}
+```
+
+The semantics of the calls are identical to the regular `Get()` and `GetWithError()` except you can get multiple values at once. This is a very slight optimization time-wise as it only looks up the dependency context from the context once.
+
+If there is demand, functions like `Get2()`, `Get3()`, etc. can be added.
