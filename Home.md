@@ -294,7 +294,7 @@ All efforts have been made to ensure that any accesses to the dependency context
 
 The intent is that a generator may involve potentially expensive operations, so it would be wasteful to invoke it multiple times.
 
-This same mechanism is also used when resolving immediate dependencies to prevent running the same generator more than once.
+This same mechanism is also used when resolving immediate dependencies to block the requester while the generator runs.
 
 ## Debugging and error handling
 
