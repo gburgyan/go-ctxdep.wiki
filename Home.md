@@ -225,3 +225,8 @@ func Test_isPermitted(t *testing.T) {
 }
 ```
 
+While in this trivial example you would pass a `*UserData` to the function under test, it starts getting tricky once you have more layers of functions between the creation of an object and its user. This tends to make the function signatures grow larger and larger as more things need to get passed.
+
+Another approach would be to add the `*UserData` to the context with `context.WithValue()`. This library is riffing off of that same concept.
+
+A different approach would be to abstract the `*UserDataService` into an interface and provide a default implementation in a global variable. That works fine, until it doesn't. If you are running unit tests in parallel, you have a subtle ordering and race conditions as you are running the tests and the state of the global pointer can change in unpredictable ways.
