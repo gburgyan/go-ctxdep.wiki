@@ -234,7 +234,7 @@ type UserFetcher interface {
 type DefaultUserFetcher struct {}
 func (d *DefaultUserFetcher) GetUserData(userId string) *UserData {...}
 
-var Fetcher = &DefaultUserFetcher{}
+var Fetcher UserFetcher = &DefaultUserFetcher{}
 
 module security
 
