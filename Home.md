@@ -230,3 +230,25 @@ While in this trivial example you would pass a `*UserData` to the function under
 Another approach would be to add the `*UserData` to the context with `context.WithValue()`. This library is riffing off of that same concept.
 
 A different approach would be to abstract the `*UserDataService` into an interface and provide a default implementation in a global variable. That works fine, until it doesn't. If you are running unit tests in parallel, you have a subtle ordering and race conditions as you are running the tests and the state of the global pointer can change in unpredictable ways.
+
+# Special cases
+
+## Cyclic dependencies
+
+While processing a generator, that generator can request an additional object from the dependency context. This can happen either through parameters that are passed to the generator directly or through requesting them explicitly from the dependency context. There are provisions in the library to check for circular dependencies. In case such a circular dependency is encountered, an error is returned.
+
+If this check were not included then a circular dependency would lead to a deadlock due to the checks that ensure thread safety.
+
+## Thread safety
+
+All efforts have been made to ensure that any accesses to the dependency context are done in a way that is thread safe. Additionally, if two goroutines try to invoke a generator simultaneously, one will block temporarily and the generator function will only be executed once.
+
+The intent is that a generator may involve potentially expensive operations, so it would be wasteful to invoke it multiple times.
+
+This same mechanism is also used when resolving immediate dependencies to prevent running the same generator more than once.
+
+## Debugging and error handling
+
+A call to `ctxdep.Status(ctx)` will return a string representation of everything in the dependency context. This can be used to verify what is and is not in the context in case something unexpected occurs.
+
+In case errors are returned, they will be of type `ctxdep.DependencyError`. The status of the context will be in that error object at time of evaluation to aid in any debugging that is needed.
