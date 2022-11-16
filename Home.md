@@ -191,4 +191,37 @@ func HandleRequest(ctx context.Context, request *Request) *Response {
 }
 ```
 
-The immediate generator starts running in a new goroutine to fill in its results. While it is running, access to its results is blocked. This allows the long-running function that, for example is calling another service, to get a head start in execution. Without the `Immediate` specification, the first access to the `*UserData` would run the generator. With it the generator starts running much quicker and the request for the `*UserData` will block for less time.
+The immediate generator starts running in a new goroutine to fill in its results. While it is running, access to its results is blocked. This allows the long-running function that, for example is calling another service, to get a head start in execution. Without the `Immediate` specification, the first access to the `*UserData` would run the generator. With it, the generator starts running much quicker and the request for the `*UserData` will block for less time.
+
+# Why all this is important
+
+Testing.
+
+Testing is what started the idea for this.
+
+Without a system like this, overriding dependencies in a unit test can be awkward.
+
+With this, the unit test for this is easy:
+
+```Go
+func isPermitted(ctx context.Context) bool {
+    user := ctxdep.Get[*UserData](ctx)
+    if user.IsAdmin {
+        return true	
+    }
+    // other stuff...
+    return false
+}
+
+func Test_isPermitted(t *testing.T) {
+    user := &UserData{
+        Id:      42, 
+        Name:    "George Burgyan",
+        IsAdmin: true,
+    }
+    ctx := ctxdep.NewDependencyContext(contest.Background(), user)
+    permitted := isPermitted(ctx)
+    assert.True(t, permitted)    
+}
+```
+
