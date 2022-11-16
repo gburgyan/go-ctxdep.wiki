@@ -1,0 +1,11 @@
+While working on dependencies, we noticed that in many cases we needed to fetch external values based on what ever request we were working on. The moment that you have dependencies between dependencies you quickly encounter issues with doing locking around accessing the results. Either we had to implement a pull model with locking or we had to get all the resources beforehand even if they are not going to be used.
+
+The other problem that crops up with chaining dependencies, either implicitly by calling the context getter or explicitly by filling in generator parameters based on the context, is cyclic dependency checking. Without checking for cycles of dependencies you would encounter one of two problems: infinite loops or deadlocks. If you have locking when a generator is run, then if that generator calls something that eventually requires itself, you get a deadlock. If you don't have locking, then you quickly fall into an infinite loop.
+
+The decision was made to tackle this issue in the same way that the rest of the context dependencies work: add a cycle-checker to the context. This could have been added to the dependency context itself, but it was a cleaner addition to make it its own object. This does increase runtime costs slightly, but since the invocation of generators is not on a hot path, the clarity of implementation was deemed worthwhile.
+
+# Immediate generators
+
+Building on this, once the concept of generators with locking was implemented, the marginal work to add the `Immediate()`-style dependencies was very low. The only addition that was needed was a helper that fetches all the of immediate dependencies in a new goroutine. Since we have both locking and cycle checking, all that is required is to call the appropriate generators and wait for them to finish.
+
+If the client code requests a value for which a generator is already processing, it will simply wait for the generator to finish. Once the generator completes the processing, the client will unblock and continue normally.
