@@ -201,7 +201,58 @@ Testing is what started the idea for this.
 
 Without a system like this, overriding dependencies in a unit test can be awkward.
 
-With this, the unit test for this is easy:
+Consider a setup like this:
+
+```Go
+module user
+
+func GetUserData(userId string) *UserData {...}
+
+module security
+
+func isPermitted(request *Request) bool {
+    userData := user.GetUserData(request.userId)
+    if userData.isAdmin {
+        return true
+    }
+    // other stuff...
+    return false
+}
+```
+
+This 100% works in a production setting. The issue is that it's hard to override the call to `GetUserData` to test the rest of the function.
+
+A different approach would be to abstract the `*UserDataService` into an interface and provide a default implementation in a global variable. That works fine, until it doesn't.
+
+```Go
+module user
+
+type UserFetcher interface {
+    GetUserData(userId string) *UserData
+}
+
+type DefaultUserFetcher struct {}
+func (d *DefaultUserFetcher) GetUserData(userId string) *UserData {...}
+
+var Fetcher = &DefaultUserFetcher{}
+
+module security
+
+func isPermitted(request *Request) bool {
+    userData := user.Fetcher.GetUserData(request.userId)
+    if userData.isAdmin {
+        return true
+    }
+    // other stuff...
+    return false
+}
+```
+
+If you are running unit tests in parallel, you have subtle ordering and race conditions as you are running the tests and the state of the global pointer can change in unpredictable ways. We've run into this in the past and it's quite aggravating.
+
+Another approach would be to add the `*UserData` to the context with `context.WithValue()`. This library is riffing off of that same concept.
+
+With context dependencies, the unit test for this is easy:
 
 ```Go
 func isPermitted(ctx context.Context) bool {
@@ -227,9 +278,7 @@ func Test_isPermitted(t *testing.T) {
 
 While in this trivial example you would pass a `*UserData` to the function under test, it starts getting tricky once you have more layers of functions between the creation of an object and its user. This tends to make the function signatures grow larger and larger as more things need to get passed.
 
-Another approach would be to add the `*UserData` to the context with `context.WithValue()`. This library is riffing off of that same concept.
-
-A different approach would be to abstract the `*UserDataService` into an interface and provide a default implementation in a global variable. That works fine, until it doesn't. If you are running unit tests in parallel, you have a subtle ordering and race conditions as you are running the tests and the state of the global pointer can change in unpredictable ways.
+Even if you never use the generators, this is a key advantage to unit testing your code.
 
 # Special cases
 
