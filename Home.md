@@ -57,7 +57,7 @@ func client(ctx context.Context) {
 
 This works very similarly to how the base `context.WithValue()` system works: you add something to the context, pass it around to functions you call, and you pull things out of it.
 
-A key point is that the client code above *never* changes in how it works. Fundamental to the design is that you always ask for an object out of the context, and you receive it. There are a couple of ways of doing this operation, but it is always the same in concept.
+A key point is that the client code above *never* changes in how it works. Fundamental to the design is that you always ask for an object out of the context, and you receive it--it doesn't matter how that object got into the context, it just works. There are a couple of ways of doing this operation, but it is always the same in concept.
 
 ## Interfaces
 
@@ -301,3 +301,14 @@ This same mechanism is also used when resolving immediate dependencies to block 
 A call to `ctxdep.Status(ctx)` will return a string representation of everything in the dependency context. This can be used to verify what is and is not in the context in case something unexpected occurs.
 
 In case errors are returned, they will be of type `ctxdep.DependencyError`. The status of the context will be in that error object at time of evaluation to aid in any debugging that is needed.
+
+## Handling errors
+
+The above examples use the `Get()` method to retrieve things from the context. The expectation in general is that anything that is requested **will** in the context. If it's not, the behavior of `Get()` is to `panic`. This simplifies the usage because you don't have to do error checks everywhere.
+
+If you *do* want to handle errors, you can call the `GetWithError()` function that works in exactly the same way as the regular `Get()`, but will also return errors if the type requested is not found. If a generator with an error is invoked, the error from the generator will be returned.
+
+Note, however, that this will still `panic` if the dependency context is not found. This is intentional as it grossly violates the preconditions for the call. A `panic` from a generator will still leak out as well.
+
+## Getting multiple values out
+
