@@ -113,13 +113,14 @@ type UserDataServiceCaller {
     // Implements UserDataService
 }
 
-func UserDataGenerator(request Request) func(context.Context) UserData {
+func UserDataGenerator(request *Request) func(context.Context) (*UserData, error) {
     return func(ctx context.Context, userService *UserDataService) (*UserData, error) {
+        userService := ctxdep.Get[*UserDataService](ctx)
         return userService.Lookup(request)
     }
 }
 
-func HandleRequest(ctx context.Context, request Request) Response {
+func HandleRequest(ctx context.Context, request *Request) Response {
     ctx = ctxdep.NewDependencyContext(ctx, &UserDataServiceCaller{}, UserDataGenerator(request))
     isPermitted(ctx)
     ...
@@ -141,7 +142,53 @@ This also introduces a new concept: chained dependencies. The function returned 
 
 The flexibility of this system is further examined in the section on testing.
 
+However, the above example could be simpler. The function that returns a function seems awkward. What if we changed things to:
+
+```Go
+func UserDataGenerator(ctx context.Context) (*UserData, error) {
+    userService := ctxdep.Get[*UserDataService](ctx)
+    request := ctxdep.Get[*Request](ctx)
+    return userService.Lookup(request)
+
+}
+
+func HandleRequest(ctx context.Context, request *Request) *Response {
+    ctx = ctxdep.NewDependencyContext(ctx, &UserDataServiceCaller{}, request, UserDataGenerator)
+    isPermitted(ctx)
+    ...
+}
+```
+
+While this works, it can be even simpler:
+
+```Go
+func UserDataGenerator(ctx context.Context, userService *UserDataService, request *Request) (*UserData, error) {
+    return userService.Lookup(request)
+
+}
+
+// unchanged from before
+func HandleRequest(ctx context.Context, request *Request) *Response {
+    ctx = ctxdep.NewDependencyContext(ctx, &UserDataServiceCaller{}, request, UserDataGenerator)
+    isPermitted(ctx)
+    ...
+}
+```
+
+The context dependencies figure out the parameters of the generators and uses the objects it has to provide the values for them.
+
 ## Immediate generators
 
+A slight modification to the simple generators is the immediate generators. These work identically in all ways to the generators presented above, except the values for them are fetched immediately. This solves the use case of objects which are always required but are relatively expensive to get.
 
+The only change to from above is:
 
+```
+func HandleRequest(ctx context.Context, request *Request) *Response {
+    ctx = ctxdep.NewDependencyContext(ctx, &UserDataServiceCaller{}, request, ctxdep.Immediate(UserDataGenerator))
+    isPermitted(ctx)
+    ...
+}
+```
+
+The immediate generator starts running in a new goroutine to fill in its results. While it is running, access to its results is blocked. This allows the long-running function that, for example is calling another service, to get a head start in execution. Without the `Immediate` specification, the first access to the `*UserData` would run the generator. With it the generator starts running much quicker and the request for the `*UserData` will block for less time.
