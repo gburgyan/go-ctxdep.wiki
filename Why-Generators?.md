@@ -1,4 +1,34 @@
-While working on dependencies, we noticed that in many cases we needed to fetch external values based on what ever request we were working on. The moment that you have dependencies between dependencies you quickly encounter issues with doing locking around accessing the results. Either we had to implement a pull model with locking or we had to get all the resources beforehand even if they are not going to be used.
+While working on the context dependencies, we noticed that in many cases we needed to fetch external values based on what ever request we were working on.
+
+```Go
+func HandleRequest(ctx context.Context, request *Request) {
+    userData := user.GetUserData(request.userId)
+	pageData := page.GetPageData(request.userId)
+	permissions := permissions.GetUserPermissions(userData)
+	
+	ctx = ctxdep.NewDependencyContext(ctx, userData, pageData, permissions)
+	
+	doStuff(ctx, request)
+}
+```
+
+This works, and is testable. The downside is that the function `HandleRequest` isn't really testable. This may or may not be an issue for you.
+
+Generators were created to solve this issue.
+
+Initially, generators were given by the following general signature:
+
+```Go
+func(ctx context.Context) result1, result2, error
+```
+
+Each generator had to return at least one object and an optional error. This would allow us to solve the original problem thusly:
+
+```Go
+
+```
+
+The moment that you have dependencies between dependencies you quickly encounter issues with doing locking around accessing the results. Either we had to implement a pull model with locking or we had to get all the resources beforehand even if they are not going to be used.
 
 The other problem that crops up with chaining dependencies, either implicitly by calling the context getter or explicitly by filling in generator parameters based on the context, is cyclic dependency checking. Without checking for cycles of dependencies you would encounter one of two problems: infinite loops or deadlocks. If you have locking when a generator is run, then if that generator calls something that eventually requires itself, you get a deadlock. If you don't have locking, then you quickly fall into an infinite loop.
 
