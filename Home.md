@@ -326,3 +326,11 @@ func f(ctx context.Context) {
 The semantics of the calls are identical to the regular `Get()` and `GetWithError()` except you can get multiple values at once. This is a very slight optimization time-wise as it only looks up the dependency context from the context once.
 
 If there is demand, functions like `Get2()`, `Get3()`, etc. can be added.
+
+## Dependency checking when adding generators
+
+Any time dependencies are added, the state of the context is validated. If there is a generator that has an input parameter that is not fulfilled by the contents of the context, the add immediately panics.
+
+The general case is that you know the types of everything that is put into the context. Certainly the dependency context knows what has been put inside it. When a generator is added to the context, we can verify that when it's invoked, that we can satisfy its parameters.
+
+This is done to prevent cases where there may be some rare use case that only infrequently gets triggered. Since we can immediately tell there will be an error if it's invoked, report on this early to prevent errors that may be hard to track down in production.
