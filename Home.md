@@ -17,6 +17,7 @@ Go already has a nice way to keep track of things in your context: `context.Cont
 * Safe to use
   * Completely thread-safety with no chances of deadlocks even in extreme cases
   * No possibility of infinite loops when resolving more complex dependencies
+* Fail early and obviously--don't wait until some odd use case gets triggered in production
 * Provide comprehensive debugging in case something _does_ get confusing
 
 # Installation
