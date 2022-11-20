@@ -14,7 +14,7 @@ BenchmarkGetInterface
 BenchmarkGetInterface-20    	14589901	        81.98 ns/op
 ```
 
-# Apple Macbook Pro (2019)
+# Apple Macbook Pro (2019) with Intel Core i9-9980HK CPU @ 2.40GHz
 
 ```
 goos: darwin
