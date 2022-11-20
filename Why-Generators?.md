@@ -25,10 +25,18 @@ func(ctx context.Context) result1, result2, error
 Each generator had to return at least one object and an optional error. This would allow us to solve the original problem thusly:
 
 ```Go
-
+func(ctx context.Context) result1, result2, error {
+	dep := ctxdep.Get[*Something](ctx)
+	// produce results, perhaps query a database
+	return r1, r2, nil
+}
 ```
 
-The moment that you have dependencies between dependencies you quickly encounter issues with doing locking around accessing the results. Either we had to implement a pull model with locking or we had to get all the resources beforehand even if they are not going to be used.
+This is fine, but it's hard to know what things each generator needs because you can't see inside the function. This works, but can lead to issues that are only found in a running system, which is not ideal.
+
+By adding the required dependencies as function parameters, we can statically check that the dependencies for each generator are met before they are even called.
+
+The moment that you have dependencies between dependencies, either implicit or explicit, you quickly encounter issues with doing locking around accessing the results. Either we had to implement a pull model with locking or we had to get all the resources beforehand even if they are not going to be used.
 
 The other problem that crops up with chaining dependencies, either implicitly by calling the context getter or explicitly by filling in generator parameters based on the context, is cyclic dependency checking. Without checking for cycles of dependencies you would encounter one of two problems: infinite loops or deadlocks. If you have locking when a generator is run, then if that generator calls something that eventually requires itself, you get a deadlock. If you don't have locking, then you quickly fall into an infinite loop.
 
